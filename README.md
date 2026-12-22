@@ -28,6 +28,9 @@ You will be able to access resources related to the main variables information p
 - ### Régimen de Transparencia v1.0
 You will be able to access standardized information that financial entities must publish according to BCRA regulations. It allows consulting products, interest rates, commissions, and other regulated data.
 
+- ### Estadísticas del Sector Externo – Evolución del mercado de cambios v1.0
+You will be able to access monthly statistics on the foreign exchange market published by the BCRA, by concept and by sector.
+
 ---
 
 ## API Cheques denunciados v1.0
@@ -399,6 +402,103 @@ DataFrame with credit card full/short name, maximum monthly maintenance commissi
 
 ---
 
+## API Estadísticas del Sector Externo – Evolución del mercado de cambios v1.0
+
+Monthly data, available from January 2003 (`200301`) to the last published month.
+
+`sectores()`, `mercado()` and `balance()` return a tree of concepts as a flat DataFrame with one row per concept. Two columns describe the position in the tree: `nivel` (1 for the roots of the response) and `codigoPadre` (code of the parent concept, null for the roots).
+
+**Do not add up the whole `monto` column**, because the amount of a parent concept already takes its children into account:
+
+| Function     | Unit of `monto` | Sign of the outflows | `monto` of a parent concept                                       |
+| ------------ | --------------- | -------------------- | ----------------------------------------------------------------- |
+| `sectores()` | USD             | Negative             | Sum of its children                                               |
+| `mercado()`  | Millions of USD | Negative             | Sum of its children                                               |
+| `balance()`  | Millions of USD | Positive             | Net amount: inflows minus outflows, where it is split into both   |
+
+### Sectores
+Method to obtain the tree of concepts of each sector for a given month.
+
+```python
+from bcraapi import indicadorescambiarios
+
+df = indicadorescambiarios.sectores(periodo="202609", codigo_sector=10, codigo_concepto=1001)
+```
+
+#### Args
+| Parameter         | Type           | Description                                                                              |
+| ----------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `periodo`         | `str` or `int` | Month to be queried, **it must be in the format YYYYMM**. **Required**                   |
+| `codigo_sector`   | `int`          | **Optional**. Code of the sector. It can be queried via `maestro_sectores()`.            |
+| `codigo_concepto` | `int`          | **Optional**. Code of the concept to start from. All of its descendants are returned.    |
+
+#### Returns
+DataFrame with the columns `periodo`, `sector`, `codigo`, `descripción`, `monto` (in USD), `nivel` and `codigoPadre`. It is empty if there is no data.
+
+In the data observed, sector `0` is the total of the other sectors (this is not documented by the BCRA), so exclude it before adding up sectors.
+
+### Maestro de sectores
+Method to obtain the list of all the sectors with their respective code.
+
+```python
+from bcraapi import indicadorescambiarios
+
+df = indicadorescambiarios.maestro_sectores()
+```
+
+#### Returns
+DataFrame with the columns `codigo` and `descripcion`.
+
+### Mercado
+Method to obtain the tree of concepts of the foreign exchange market (Mercado de Cambios) for a given month.
+
+```python
+from bcraapi import indicadorescambiarios
+
+df = indicadorescambiarios.mercado(periodo="202609")
+```
+
+#### Args
+| Parameter         | Type           | Description                                                                              |
+| ----------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `periodo`         | `str` or `int` | Month to be queried, **it must be in the format YYYYMM**. **Required**                   |
+| `codigo_concepto` | `int`          | **Optional**. Code of the concept to start from. All of its descendants are returned.    |
+
+#### Returns
+DataFrame with the columns `periodo`, `codigo`, `descripción`, `monto` (in millions of USD), `nivel` and `codigoPadre`. It is empty if the concept does not exist. For a month without published data, the API may return the concepts with an amount of 0.
+
+### Balance
+Method to obtain the tree of concepts of the foreign exchange balance (Balance Cambiario) for a given month.
+
+```python
+from bcraapi import indicadorescambiarios
+
+df = indicadorescambiarios.balance(periodo="202609")
+```
+
+#### Args
+| Parameter         | Type           | Description                                                                              |
+| ----------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `periodo`         | `str` or `int` | Month to be queried, **it must be in the format YYYYMM**. **Required**                   |
+| `codigo_concepto` | `int`          | **Optional**. Code of the concept to start from. All of its descendants are returned.    |
+
+#### Returns
+DataFrame with the columns `periodo`, `codigo`, `descripción`, `monto` (in millions of USD), `nivel` and `codigoPadre`. It is empty if the concept does not exist. For a month without published data, the API may return the concepts with an amount of 0.
+
+### Conceptos
+Method to obtain the list of all the concepts, grouped by type (Balance Cambiario, MC por Sector and Mercado de Cambios).
+
+```python
+from bcraapi import indicadorescambiarios
+
+df = indicadorescambiarios.conceptos()
+```
+
+#### Returns
+DataFrame with the columns `tipo`, `id` and `descripcion`. The same `id` appears in several types, so a concept is only identified by `tipo` and `id` together.
+
+---
+
 ## API Documentation:
 - [APIs del Banco Central](https://www.bcra.gob.ar/BCRAyVos/catalogo-de-APIs-banco-central.asp)
 - [API Estadísticas Cambiarias v1.0](https://www.bcra.gob.ar/Catalogo/apis.asp?fileName=estadisticascambiarias-v1&sectionName=estadisticascambiarias)
@@ -406,3 +506,4 @@ DataFrame with credit card full/short name, maximum monthly maintenance commissi
 - [API Estadísticas v4.0](https://www.bcra.gob.ar/Catalogo/apis.asp?fileName=principales-variables-v3&sectionName=Estad%EDsticas)
 - [API Central de Deudores v1.0](https://www.bcra.gob.ar/Catalogo/apis.asp?fileName=central-deudores-v1&sectionName=Central%20de%20Deudores)
 - [API Régimen de Transparencia v1.0](https://www.bcra.gob.ar/documentacion-apis/?fileName=regimen-transparencia-v1)
+- [API Estadísticas del Sector Externo – Evolución del mercado de cambios v1.0](https://www.bcra.gob.ar/documentacion-apis/?fileName=indicadorescambiarios-v1)
