@@ -70,7 +70,10 @@ __params_map = {
     "fecha": "fecha",
     "fecha_desde": "fechaDesde",
     "fecha_hasta": "fechaHasta",
-    "codigo_entidad": "codigoEntidad"
+    "codigo_entidad": "codigoEntidad",
+    "periodo": "periodo",
+    "codigo_sector": "codigoSector",
+    "codigo_concepto": "codigoConcepto",
 }
 
 
@@ -143,3 +146,35 @@ def get_from_bcra(endpoint: str, verify_cert: Union[bool, str] = False, **kwargs
     df = __json_to_df(json_data)
     df = __parse_cols(df)
     return df
+
+
+def __raise_bcra_error(res: requests.Response) -> None:
+    try:
+        error_json = res.json()
+    except ValueError:
+        error_json = None
+    if not isinstance(error_json, dict):
+        error_json = {}
+
+    codigo = error_json.get("Codigo") or error_json.get("codigo")
+    mensaje = error_json.get("Mensaje") or error_json.get("mensaje")
+    detalle = ": ".join(str(x) for x in (codigo, mensaje) if x) or res.reason or "Sin detalle"
+    retry_after = res.headers.get("Retry-After")
+    if retry_after:
+        detalle = f"{detalle} (Retry-After: {retry_after})"
+    raise Exception(f"Error {res.status_code}. {detalle}")
+
+
+def get_json_from_bcra(endpoint: str, verify_cert: Union[bool, str] = True, timeout: int = 15, **kwargs) -> Union[Dict, List]:
+    """
+    Método para obtener el JSON sin transformar de las APIs que no devuelven los datos dentro de `results`.
+
+    A diferencia de `get_from_bcra`, verifica el certificado TLS por defecto y lanza una excepción ante cualquier respuesta distinta de 200.
+    """
+    res = requests.get(f"{__base_url}{endpoint}", params=__parse_params(kwargs), verify=verify_cert, timeout=timeout)
+    if res.status_code != 200:
+        __raise_bcra_error(res)
+    try:
+        return res.json()
+    except ValueError as e:
+        raise Exception("Respuesta inesperada del BCRA: el contenido no es un JSON válido.") from e
